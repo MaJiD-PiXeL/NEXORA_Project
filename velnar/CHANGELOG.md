@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0 — Unreleased
+
+- Save appearance profiles with a palette, typography, layout and component settings. Apply them per tab or assign them automatically to README pages and pull request reviews.
+- Manage repository themes in Settings → Workspace and copy a palette to multiple repositories in one operation.
+- Customize keyword, string, comment and line-number colors in Theme Builder and preview them in code and diffs.
+- Turn on README reading mode from the popup, with adjustable text width, line height and optional sidebar collapse.
+- Preview imported JSON themes in code and diffs before saving them to the library or applying them globally.
+- Document Chrome Web Store submission and signed Firefox distribution.
+
 ## 2.5.0 — 2026-11-21
 
 Download `nexora-extension.zip` for Chrome and Edge. Firefox 128 and newer can load the unsigned `nexora-firefox.zip` temporarily through `about:debugging`.

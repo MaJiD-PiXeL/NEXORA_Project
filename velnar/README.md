@@ -47,6 +47,14 @@ In the popup on GitHub, select **Preview on this page** and choose a palette to 
 
 On a pull request's **Files changed** page, select **Review focus** in the popup or press **Alt+Shift+F**. The mode makes added and removed lines easier to distinguish and collapses the file tree when supported by the page layout. It lasts for that review in the current tab. **Download PNG card** in Theme Builder exports your draft. The same button under Import / Export exports your global palette. Both cards use sample code.
 
+In **Workspace → Appearance profiles**, save a named palette with your current typography, layout, component switches and reading preferences. Configure automatic profiles for repository overviews and README files, or for pull requests. The popup's **Tab profile** overrides those rules until the document closes or reloads. **No profile** uses the repository or global palette. The order is live preview, selected profile, repository palette, then global palette.
+
+Use **Workspace → Repository themes** to add and edit palettes by `owner/repository`, restore a repository to the global theme, or copy a saved palette to multiple repositories in one operation. Copy replaces existing palettes for the destinations. Repository and profile palettes are independent snapshots and are included in settings backups.
+
+Open **README reading mode** from the popup on a repository overview or a README file. **Workspace** controls text width, line height and sidebar collapse. A profile can enable reading automatically and use its own saved reading preferences. Press Esc on the page to exit reading mode, or switch it off from the popup.
+
+Set optional keyword, string, comment and line-number colors in **Theme Builder → Syntax colors**. Blank fields inherit GitHub's colors. Review the Code and Code Review samples with your palette. **Import / Export → Import Theme** previews both surfaces before you choose **Save to library** or **Apply globally**.
+
 Choose **My themes** in the library or popup to find saved palettes. **Save to library** creates a palette; **Edit / Rename** loads it into the builder and **Update saved theme** replaces that library entry. **Save a copy** creates another entry. Applying is explicit, so editing/deleting a library entry preserves the independent theme copy already active on GitHub.
 
 Valid color/name edits are saved as a builder draft without changing the active palette. **Use palette colors** loads the selected built-in palette into that draft. Reopening settings recovers the draft automatically. **Discard draft** removes it and returns the builder to the active colors. Drafts are shared between settings windows; the last saved edit wins.
@@ -64,6 +72,13 @@ All 15 cinematic palettes remain available in the popup and **Themes** library. 
 **Open interactive collection** opens a static demo repository with locally bundled artwork. Choose a palette and apply it to GitHub, or open `extension/preview/preview.html` without installing to preview colors. Applying a theme requires the installed extension.
 
 Motion controls and engines have been removed. Older settings and backups remain compatible; obsolete motion preferences are ignored. Theme cards use compact palette samples. Unchanged library cards and preview markup are reused, and GitHub styles are restored through navigation events and observers limited to the document head and root, without polling or body scans.
+
+## Store submission and signed Firefox packages
+
+Run `npm test` and `npm run build` inside `velnar` to produce the two archives in `dist/`.
+
+- **Chrome Web Store:** Sign in to the project's developer account and upload `dist/nexora-extension.zip` in the Developer Dashboard. Use **Customize the appearance of GitHub locally** for the single-purpose description and link the public [privacy policy](https://github.com/MaJiD-PiXeL/NEXORA_Project/blob/main/velnar/PRIVACY.md). Explain that `storage` retains appearance preferences and access to `https://github.com/*` applies styles and identifies the current repository. Add extension screenshots and submit the item for review. [Chrome Web Store publishing guide](https://developer.chrome.com/docs/webstore/publish)
+- **Firefox:** Upload `dist/nexora-firefox.zip` in the [AMO Developer Hub](https://addons.mozilla.org/developers/) and choose self-distribution for a signed package to accompany the GitHub release. After approval, download Mozilla's signed `.xpi`. The add-on ID in the generated manifest is `nexora@majid-pixel.github.io`. [Mozilla signing and distribution guide](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)
 
 ## Brand
 

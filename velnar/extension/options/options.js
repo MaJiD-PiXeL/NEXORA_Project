@@ -39,6 +39,11 @@
   }));
 
   const studio = NEXORA.Studio.create({ getSettings: () => settings, apply: changeTheme });
+  const workspace = NEXORA.Workspace.bind({
+    getSettings: () => settings,
+    update(next) { settings = next; refresh(); },
+    activeTheme: () => ({ name: currentThemeName(), colors: UI.colors(settings) })
+  });
   let compact = (localStorage.getItem("nexora-card-density") ?? localStorage.getItem("velnar-card-density")) === "compact";
   $("themeGallery").classList.toggle("is-compact", compact);
   $("btnDensity").setAttribute("aria-pressed", String(compact));
@@ -151,6 +156,8 @@
     Borders: ["border", "borderMuted", "codeBackground", "dropdownBackground", "tooltipBackground", "scrollbarThumb", "shadow"],
     Status: ["success", "warning", "error"]
   };
+  const syntaxLabels = { syntaxKeyword: "Keywords", syntaxString: "Strings", syntaxComment: "Comments", syntaxLineNumber: "Line numbers" };
+  let syntaxSurface = "code";
   function renderBuilder() {
     for (const [group, keys] of Object.entries(groups)) {
       const target = $("colorGrid" + group); target.replaceChildren();
@@ -160,9 +167,22 @@
         onChange(value) { builderColors[key] = value; updateBuilderPreview(); persistDraft().catch(error => UI.status(error.message, true)); }
       }));
     }
+    const syntaxGrid = $("colorGridSyntax");
+    syntaxGrid.replaceChildren();
+    for (const [key, label] of Object.entries(syntaxLabels)) {
+      NEXORA.ColorPicker.create(syntaxGrid, {
+        label, value: builderColors[key], fallback: builderColors.codeText, optional: true,
+        onChange(value) {
+          if (value) builderColors[key] = value; else delete builderColors[key];
+          updateBuilderPreview();
+          persistDraft().catch(error => UI.status(error.message, true));
+        }
+      });
+    }
     updateBuilderPreview();
   }
   function updateBuilderPreview() {
+    NEXORA.Studio.sample($("builderSyntaxPreview"), builderColors, syntaxSurface);
     const preview = $("builderPreview");
     preview.style.background = builderColors.background;
     preview.style.color = builderColors.textPrimary;
@@ -188,6 +208,12 @@
       return row;
     }));
   }
+  const syntaxButtons = document.querySelectorAll("[data-builder-surface]");
+  for (const button of syntaxButtons) UI.on(button, "click", () => {
+    syntaxSurface = button.dataset.builderSurface;
+    for (const tab of syntaxButtons) tab.setAttribute("aria-pressed", String(tab === button));
+    NEXORA.Studio.sample($("builderSyntaxPreview"), builderColors, syntaxSurface);
+  });
   function builderTheme() {
     const invalid = document.querySelector('.gs-color-hex[aria-invalid="true"]');
     if (invalid) { invalid.reportValidity(); invalid.focus(); throw new Error("Fix invalid colors before saving."); }
@@ -302,19 +328,48 @@
     return downloadCard(builderTheme());
   });
   UI.on($("btnBackupSettings"), "click", async () => downloadJson(await NEXORA.Storage.get(), "nexora-settings-backup.json"));
+  let pendingImport = null;
+  const importDialog = $("importDialog");
+  function lockImport(locked) {
+    for (const id of ["btnCancelImport", "btnSaveImport", "btnApplyImport"]) $(id).disabled = locked;
+  }
   async function importJson(event, restore) {
     const file = event.target.files[0]; if (!file) return;
     try {
       if (file.size > NEXORA.Validator.MAX_IMPORT_BYTES) throw new Error("Choose a JSON file smaller than 2 MB.");
       const parsed = JSON.parse(await file.text());
-      settings = restore ? await NEXORA.Storage.restore(NEXORA.Validator.settings(parsed))
-        : await NEXORA.Storage.set({ customTheme: NEXORA.Validator.theme(parsed), customThemeApplied: true, autoDarkMode: false });
+      if (!restore) {
+        pendingImport = NEXORA.Validator.theme(parsed);
+        $("importThemeName").textContent = pendingImport.name;
+        $("importError").textContent = "";
+        NEXORA.Studio.sample($("importCodePreview"), pendingImport.colors, "code");
+        NEXORA.Studio.sample($("importDiffPreview"), pendingImport.colors, "review");
+        if (!importDialog.open) importDialog.showModal();
+        return;
+      }
+      settings = await NEXORA.Storage.restore(parsed);
       cssDirty = false; editingPersonalId = settings.builderDraft?.editingId || null; builderColors = { ...(settings.builderDraft?.colors || UI.colors(settings)) }; $("themeNameInput").value = settings.builderDraft?.name || currentThemeName(); renderBuilder(); refresh();
-      UI.status(restore ? "Settings restored." : "Theme imported and applied.");
+      UI.status("Settings restored.");
     } finally { event.target.value = ""; }
   }
   UI.on($("importThemeFile"), "change", event => importJson(event, false));
   UI.on($("restoreSettingsFile"), "change", event => importJson(event, true));
+  UI.on($("btnCancelImport"), "click", () => importDialog.close());
+  UI.on(importDialog, "cancel", event => { if ($("btnCancelImport").disabled) event.preventDefault(); });
+  UI.on(importDialog, "close", () => { if (!importDialog.open) pendingImport = null; });
+  for (const [id, save] of [["btnSaveImport", true], ["btnApplyImport", false]]) UI.on($(id), "click", async () => {
+    if (!pendingImport || $(id).disabled) return;
+    lockImport(true);
+    try {
+      settings = save ? await NEXORA.Storage.importPersonal(pendingImport)
+        : await NEXORA.Storage.set({ customTheme: pendingImport, customThemeApplied: true, autoDarkMode: false });
+      importDialog.close();
+      refresh();
+      UI.status(save ? "Imported theme saved to library." : "Theme imported and applied.");
+    } catch (error) {
+      $("importError").textContent = error.message;
+    } finally { lockImport(false); }
+  });
 
   const switches = { sidebarEnabledSwitch: "enabled", settingEnabled: "enabled", settingCustomTheme: "customThemeApplied", settingAutoDark: "autoDarkMode" };
   for (const [id, key] of Object.entries(switches)) UI.on($(id), "click", async () => {
@@ -353,6 +408,7 @@
     NEXORA.I18n.setLanguage(settings.language);
     renderThemes(); renderComponents();
     studio.refresh();
+    workspace.render();
     $("workspaceSummary").textContent = `${settings.enabled ? "Active on GitHub" : "Extension paused"} · ${settings.autoDarkMode ? "Following system" : "Manual appearance"} · Static themes`;
     $("btnUndoTheme").disabled = !settings.appearanceHistory.length;
     $("interfaceLanguage").value = settings.language;

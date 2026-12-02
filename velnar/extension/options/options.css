@@ -685,21 +685,25 @@ h1:focus {
 .sample-code .line {
   display:block;
 }
-.sample-code i {
+.sample-code i, .sample-diff i {
   display:inline-block;
   width:24px;
-  color:var(--preview-textTertiary);
+  color:var(--preview-syntaxLineNumber, var(--preview-textTertiary));
   font-style:normal;
   text-align:right;
   padding-right:10px;
 }
-.sample-code b {
-  color:var(--preview-accent);
+.sample-code b, .sample-diff b {
+  color:var(--preview-syntaxKeyword, var(--preview-accent));
   font-weight:400;
 }
-.sample-code em {
-  color:var(--preview-success);
+.sample-code em, .sample-diff em {
+  color:var(--preview-syntaxString, var(--preview-success));
   font-style:normal;
+}
+.sample-code small, .sample-diff small {
+  color:var(--preview-syntaxComment, var(--preview-textSecondary));
+  font-size:inherit;
 }
 .sample-code-footer {
   display:flex;
@@ -957,7 +961,7 @@ dialog::backdrop {
   border-radius:6px;
   padding:12px;
 }
-.gs-color-field label {
+.gs-color-field > span {
   display:block;
   font-size:10px;
   color:#a0a7b5;
@@ -1410,6 +1414,36 @@ summary { cursor:pointer; font-size:13px; font-weight:600; }
 .sample-diff span { display:block; white-space:pre; padding-inline:10px; }
 .sample-diff .added { background:color-mix(in srgb, var(--preview-success) 15%, var(--preview-codeBackground)); }
 .sample-diff .deleted { background:color-mix(in srgb, var(--preview-error) 15%, var(--preview-codeBackground)); }
+
+.workspace-settings { display: grid; gap: 16px; }
+.workspace-settings > .gs-card { padding: clamp(14px, 2.4vw, 22px); }
+.workspace-settings h2, .workspace-settings h3 { margin-block: 0 8px; }
+.workspace-settings form + h3, .workspace-settings h3:first-child { margin-block-start: 16px; }
+.workspace-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.workspace-form > label { display: grid; gap: 5px; min-inline-size: 0; }
+.workspace-form :is(h3, p, .workspace-actions) { grid-column: 1 / -1; }
+.workspace-form > .workspace-checkbox { display: flex; align-items: center; gap: 8px; }
+.workspace-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.workspace-repositories { margin-block-start: 16px; }
+.workspace-repository {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--ui-border);
+}
+.workspace-repository bdi { overflow-wrap: anywhere; }
+.workspace-repository bdi:first-child { font-weight: 600; }
+.workspace-repository .workspace-actions { margin-inline-start: auto; }
+#builderSyntaxPreview { max-inline-size: 580px; }
+#importError:empty { display: none; }
+#importDialog .studio-dialog-footer { justify-content: flex-end; gap: 8px; }
 .sample-review-comment { margin-block:12px; padding:12px; border:1px solid var(--preview-border); background:var(--preview-backgroundSecondary); color:var(--preview-textPrimary); font-size:11px; border-radius:6px; }
 .sample-review-comment small { color:var(--preview-textSecondary); }
 .sample-review-comment button { display:block; margin-block-start:12px; padding:6px 10px; background:var(--preview-button); color:var(--preview-buttonText); border-radius:4px; }

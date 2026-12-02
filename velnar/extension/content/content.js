@@ -31,17 +31,20 @@
     applied.set(id, { key, tag: next, css: next?.textContent });
   }
 
-  function applyAll(settings, colors, focus) {
+  function applyAll(settings, colors, focus, reading) {
     if (!settings.enabled) {
       NEXORA.Injector.removeAll();
       applied.clear();
       return;
     }
-    applyStyle(NEXORA.STYLE_TAG_ID, [colors, settings.layout], () => NEXORA.Injector.applyThemeVars(colors, settings.layout));
+    const syntax = [settings.componentOverrides.codeBlocks, settings.componentOverrides.diffs];
+    applyStyle(NEXORA.STYLE_TAG_ID, [colors, settings.layout, syntax], () => NEXORA.Injector.applyThemeVars(colors, settings.layout, syntax));
     applyStyle(NEXORA.COMPONENTS_TAG_ID, settings.componentOverrides, () => NEXORA.Injector.applyComponents(settings.componentOverrides));
     applyStyle(NEXORA.TYPOGRAPHY_TAG_ID, settings.typography, () => NEXORA.Injector.applyTypography(settings.typography));
     if (focus) applyStyle(NEXORA.REVIEW_FOCUS_TAG_ID, true, () => NEXORA.Injector.applyReviewFocus());
     else if (applied.delete(NEXORA.REVIEW_FOCUS_TAG_ID)) document.getElementById(NEXORA.REVIEW_FOCUS_TAG_ID)?.remove();
+    if (reading) applyStyle(NEXORA.README_STYLE_TAG_ID, settings.readme, () => NEXORA.Injector.applyReadme(settings.readme));
+    else if (applied.delete(NEXORA.README_STYLE_TAG_ID)) document.getElementById(NEXORA.README_STYLE_TAG_ID)?.remove();
     applyStyle(NEXORA.CUSTOM_CSS_TAG_ID, [settings.customCss, settings.customCssEnabled], () => NEXORA.Injector.applyCustomCss(settings.customCss, settings.customCssEnabled));
   }
 
@@ -49,6 +52,9 @@
   let popup = null;
   let preview = null;
   let focusedReview = null;
+  let readingOverride = null;
+  let reading = false;
+  let manualProfile = null;
   let published = "";
 
   function workspace() {
@@ -57,18 +63,30 @@
     const metadata = NEXORA.Validator.repositoryKey(document.head?.querySelector(NEXORA.REPOSITORY_META_SELECTOR)?.content);
     const review = path.match(/^\/[^/]+\/[^/]+\/pull\/(\d+)\/(?:files|changes)(?:\/|$)/i);
     const confirmed = repository === metadata ? repository : null;
-    return { path, repository: confirmed, review: confirmed && review ? `${confirmed}/${review[1]}` : null };
+    const [, , , area, ...tail] = path.split("/");
+    const readme = !!confirmed && (!area || area === "tree" || (area === "blob" && /^readme(?:\.[^/]+)?$/i.test(tail.at(-1))));
+    const page = confirmed && area === "pull" && /^\d+$/.test(tail[0]) ? "review" : readme ? "readme" : null;
+    return { path, repository: confirmed, review: confirmed && review ? `${confirmed}/${review[1]}` : null, readme, page };
   }
 
   function sync() {
-    const { path, repository, review } = workspace();
+    const { path, repository, review, readme, page } = workspace();
     if (preview && (preview.path !== path || currentSettings?.enabled === false)) preview = null;
     if (focusedReview !== review || currentSettings?.enabled === false) focusedReview = null;
+    if (!readme || readingOverride?.path !== path || currentSettings?.enabled === false) readingOverride = null;
+    if (manualProfile && manualProfile !== "none" && !currentSettings?.appearanceProfiles.some(profile => profile.id === manualProfile)) manualProfile = null;
+    const profileId = manualProfile ?? currentSettings?.pageProfiles[page];
+    const profile = currentSettings?.appearanceProfiles.find(item => item.id === profileId);
+    reading = !!(currentSettings?.enabled && readme && (readingOverride?.enabled ?? profile?.readmeMode));
     if (currentSettings) {
-      const colors = preview?.theme.colors || currentSettings.repositoryThemes[repository]?.colors || resolveActiveColors(currentSettings);
-      applyAll(currentSettings, colors, !!focusedReview);
+      const palette = profile?.theme || currentSettings.repositoryThemes[repository];
+      const appearance = profile ? { ...currentSettings, typography: profile.typography, layout: profile.layout,
+        componentOverrides: profile.componentOverrides, readme: profile.readme } : currentSettings;
+      const colors = preview?.theme.colors || palette?.colors || resolveActiveColors(currentSettings);
+      applyAll(appearance, colors, !!focusedReview, reading);
     }
-    const state = { path, repository, review: !!review, focus: !!focusedReview, previewId: preview?.id || null };
+    const state = { path, repository, review: !!review, focus: !!focusedReview, readme, reading,
+      manualProfile, profileId: profile?.id || null, previewId: preview?.id || null };
     const signature = JSON.stringify(state);
     if (popup && currentSettings && signature !== published) {
       published = signature;
@@ -97,6 +115,13 @@
         catch { preview = null; }
       } else if (message?.type === "cancel") preview = null;
       else if (message?.type === "focus") { toggleFocus(); return; }
+      else if (message?.type === "readme" && currentSettings?.enabled && workspace().readme) {
+        readingOverride = { path: location.pathname, enabled: !reading };
+      } else if (message?.type === "profile" && currentSettings?.enabled) {
+        if (typeof message.id !== "string") return;
+        if (message.id !== "" && message.id !== "none" && !currentSettings.appearanceProfiles.some(profile => profile.id === message.id)) return;
+        manualProfile = message.id || null;
+      }
       published = "";
       sync();
     });
@@ -113,11 +138,13 @@
   });
 
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && preview) { preview = null; sync(); }
+    if (event.defaultPrevented || event.key !== "Escape") return;
+    if (preview) { preview = null; sync(); }
+    else if (reading) { readingOverride = { path: location.pathname, enabled: false }; sync(); }
   });
   window.addEventListener("pagehide", () => {
     popup?.disconnect();
-    popup = preview = focusedReview = null;
+    popup = preview = focusedReview = readingOverride = manualProfile = null;
     sync();
   });
 

@@ -42,7 +42,7 @@ NEXORA.Validator = {
     if (!this.isRecord(source)) throw new Error("Theme colors must be an object.");
     const colors = { ...fallbackColors };
     let found = 0;
-    for (const key of Object.keys(NEXORA.CSS_VAR_MAP)) {
+    for (const key of [...Object.keys(NEXORA.CSS_VAR_MAP), ...Object.keys(NEXORA.SYNTAX_COLORS)]) {
       if (!Object.hasOwn(source, key)) continue;
       if (!this.isColor(source[key])) throw new Error(`Invalid color: ${key}. Use hex or rgb/rgba.`);
       if ((key === "accent" || key === "accentSecondary") && !/^#/.test(source[key])) throw new Error(`${key} must be a hex color.`);
@@ -52,6 +52,16 @@ NEXORA.Validator = {
     if (!found) throw new Error("No recognized theme colors were found.");
     if (input.name !== undefined && (typeof input.name !== "string" || input.name.length > 80)) throw new Error("Theme name must be under 80 characters.");
     return { name: input.name?.trim() || "My Theme", colors };
+  },
+  profile(input, strict = true) {
+    if (!this.isRecord(input) || typeof input.name !== "string" || !input.name.trim() || input.name.length > 80) {
+      throw new Error("Enter a profile name of up to 80 characters.");
+    }
+    if (strict && input.readmeMode !== undefined && typeof input.readmeMode !== "boolean") throw new Error("Invalid setting: readmeMode.");
+    const fields = NEXORA.PROFILE_FIELDS;
+    const normalized = this.settings(Object.fromEntries(fields.filter(key => Object.hasOwn(input, key)).map(key => [key, input[key]])), { strict });
+    return { name: input.name.trim(), theme: this.theme(input.theme), readmeMode: input.readmeMode === true,
+      ...Object.fromEntries(fields.map(key => [key, normalized[key]])) };
   },
   settings(input, { strict = true } = {}) {
     if (!this.isRecord(input)) throw new Error("Settings must be a JSON object.");
@@ -85,6 +95,27 @@ NEXORA.Validator = {
         }
       });
     }
+    if (Object.hasOwn(input, "appearanceProfiles")) {
+      accept(Array.isArray(input.appearanceProfiles) && input.appearanceProfiles.length <= NEXORA.PROFILE_LIMIT, "Save up to 20 appearance profiles.", () => {
+        const ids = new Set();
+        for (const item of input.appearanceProfiles) {
+          try {
+            if (!this.isRecord(item) || !/^profile-[a-z0-9-]{1,70}$/.test(item.id) || ids.has(item.id)) throw new Error("Invalid or duplicate profile ID.");
+            const profile = this.profile(item, strict);
+            ids.add(item.id);
+            out.appearanceProfiles.push({ id: item.id, ...profile });
+          } catch (error) { if (strict) throw error; }
+        }
+      });
+    }
+    if (Object.hasOwn(input, "pageProfiles")) {
+      accept(this.isRecord(input.pageProfiles), "Invalid automatic profile rules.", () => {
+        for (const [page, id] of Object.entries(input.pageProfiles)) {
+          accept(Object.hasOwn(NEXORA.PROFILE_PAGES, page) && out.appearanceProfiles.some(profile => profile.id === id),
+            "Unknown page type or appearance profile.", () => out.pageProfiles[page] = id);
+        }
+      });
+    }
     if (input.builderDraft !== undefined && input.builderDraft !== null) {
       try {
         const theme = this.theme(input.builderDraft);
@@ -115,18 +146,18 @@ NEXORA.Validator = {
     if (Object.hasOwn(input, "favoriteThemeIds")) {
       accept(Array.isArray(input.favoriteThemeIds) && input.favoriteThemeIds.every(id => typeof id === "string" && (NEXORA.getThemeById(id) || out.personalThemes.some(theme => theme.id === id))), "Favorites must be a list of known theme IDs.", () => out.favoriteThemeIds = [...new Set(input.favoriteThemeIds)]);
     }
-    for (const group of ["layout", "typography", "componentOverrides"]) {
+    for (const group of NEXORA.PROFILE_FIELDS) {
       if (!Object.hasOwn(input, group)) continue;
       if (!this.isRecord(input[group])) { accept(false, `${group} must be an object.`, () => {}); continue; }
       for (const key of Object.keys(out[group])) {
         if (!Object.hasOwn(input[group], key)) continue;
         const value = input[group][key];
         let valid;
-        if (group === "componentOverrides") valid = typeof value === "boolean";
+        if (typeof out[group][key] === "boolean") valid = typeof value === "boolean";
         else if (["fontFamily", "codeFont"].includes(key)) valid = typeof value === "string" && value.length <= 160 && /^[\p{L}\p{N}\s,'"_-]*$/u.test(value);
         else if (key === "codeTabSize") valid = [0, 2, 4, 8].includes(value);
         else {
-          const ranges = { borderRadius: [0, 20], shadowIntensity: [0, 100], fontSize: [11, 20], lineHeight: [1.1, 2], fontWeight: [300, 700] };
+          const ranges = { borderRadius: [0, 20], shadowIntensity: [0, 100], fontSize: [11, 20], lineHeight: [1.1, 2], fontWeight: [300, 700], width: [50, 110] };
           valid = typeof value === "number" && Number.isFinite(value) && value >= ranges[key][0] && value <= ranges[key][1];
         }
         accept(valid, `Invalid setting: ${group}.${key}.`, () => out[group][key] = value);

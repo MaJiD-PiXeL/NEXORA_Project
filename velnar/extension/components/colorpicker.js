@@ -4,11 +4,11 @@ globalThis.NEXORA = globalThis.NEXORA || {};
 
 NEXORA.ColorPicker = {
   // container: HTMLElement, options: {label, value, onChange}
-  create(container, { label, value, onChange, hexOnly = false }) {
+  create(container, { label, value, onChange, hexOnly = false, optional = false, fallback }) {
     const wrap = document.createElement("div");
     wrap.className = "gs-color-field";
 
-    const labelEl = document.createElement("label");
+    const labelEl = document.createElement("span");
     labelEl.textContent = label;
 
     const row = document.createElement("div");
@@ -22,14 +22,15 @@ NEXORA.ColorPicker = {
       const parts = (color || "").match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
       return parts ? "#" + parts.slice(1, 4).map(part => Number(part).toString(16).padStart(2, "0")).join("") : "#000000";
     };
-    swatch.value = asHex(value);
+    swatch.value = asHex(value || fallback);
     swatch.setAttribute("aria-label", label + " color picker");
     swatch.className = "gs-color-swatch";
 
     const hexInput = document.createElement("input");
     hexInput.type = "text";
     hexInput.className = "gs-input gs-color-hex";
-    hexInput.value = value || "#000000";
+    hexInput.value = optional ? (value || "") : (value || "#000000");
+    if (optional) hexInput.placeholder = "GitHub default";
     hexInput.setAttribute("aria-label", label + " color value");
     hexInput.maxLength = 40;
 
@@ -42,10 +43,10 @@ NEXORA.ColorPicker = {
 
     hexInput.addEventListener("change", () => {
       const hex = hexInput.value.trim();
-      if (NEXORA.Validator.isColor(hex) && (!hexOnly || hex.startsWith("#"))) {
+      if ((optional && !hex) || (NEXORA.Validator.isColor(hex) && (!hexOnly || hex.startsWith("#")))) {
         hexInput.setCustomValidity("");
         hexInput.removeAttribute("aria-invalid");
-        swatch.value = asHex(hex);
+        swatch.value = asHex(hex || fallback);
         onChange(hex);
       } else {
         const message = hexOnly ? "Use a hex color." : "Use a hex or rgb/rgba color.";

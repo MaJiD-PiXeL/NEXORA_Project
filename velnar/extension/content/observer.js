@@ -18,7 +18,7 @@ NEXORA.Observer = {
     window.navigation?.addEventListener("currententrychange", () => this._trigger());
 
     const styleIds = [NEXORA.STYLE_TAG_ID, NEXORA.COMPONENTS_TAG_ID,
-      NEXORA.TYPOGRAPHY_TAG_ID, NEXORA.CUSTOM_CSS_TAG_ID, NEXORA.REVIEW_FOCUS_TAG_ID];
+      NEXORA.TYPOGRAPHY_TAG_ID, NEXORA.CUSTOM_CSS_TAG_ID, NEXORA.REVIEW_FOCUS_TAG_ID, NEXORA.README_STYLE_TAG_ID];
     const isRepositoryMeta = node => node.matches?.(NEXORA.REPOSITORY_META_SELECTOR);
     const headObserver = new MutationObserver(records => {
       if (records.some(record => isRepositoryMeta(record.target) ||

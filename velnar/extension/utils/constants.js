@@ -39,6 +39,15 @@ NEXORA.CSS_VAR_MAP = {
   shadow: "--gs-shadow"
 };
 
+NEXORA.SYNTAX_COLORS = {
+  syntaxKeyword: "--gs-syntax-keyword",
+  syntaxString: "--gs-syntax-string",
+  syntaxComment: "--gs-syntax-comment",
+  syntaxLineNumber: "--gs-syntax-line-number"
+};
+NEXORA.PROFILE_FIELDS = ["typography", "layout", "componentOverrides", "readme"];
+NEXORA.PROFILE_PAGES = { readme: "README pages", review: "Pull request reviews" };
+
 // har component chand css selector daare. in map to injector.js estefade mishe
 // ta user betune har bakhsh ro joda joda khamush/roshan kone
 NEXORA.COMPONENTS = [
@@ -81,6 +90,9 @@ NEXORA.DEFAULT_SETTINGS = {
   language: "en",
   personalThemes: [],
   repositoryThemes: {},
+  appearanceProfiles: [],
+  pageProfiles: {},
+  readme: { width: 76, lineHeight: 1.75, hideSidebar: false },
   builderDraft: null,
   appearanceHistory: [],
   typography: {
@@ -107,10 +119,12 @@ NEXORA.APPEARANCE_KEYS = ["activeThemeId", "customThemeApplied", "customTheme", 
 NEXORA.HISTORY_LIMIT = 20;
 NEXORA.PERSONAL_THEME_LIMIT = 50;
 NEXORA.REPOSITORY_THEME_LIMIT = 100;
+NEXORA.PROFILE_LIMIT = 20;
 NEXORA.CUSTOM_CSS_TAG_ID = "nexora-custom-css";
 NEXORA.TYPOGRAPHY_TAG_ID = "nexora-typography";
 NEXORA.COMPONENTS_TAG_ID = "nexora-components";
 NEXORA.REVIEW_FOCUS_TAG_ID = "nexora-review-focus";
+NEXORA.README_STYLE_TAG_ID = "nexora-readme";
 NEXORA.REPOSITORY_META_SELECTOR = 'meta[name="octolytics-dimension-repository_nwo"]';
 NEXORA.ANIMATIONS_TAG_ID = "nexora-animations";
 NEXORA.WEB_SWINGER_STYLE_ID = "nexora-web-swinger-style";

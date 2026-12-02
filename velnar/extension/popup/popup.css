@@ -306,3 +306,6 @@
 .gs-logo>span { font-family: Manrope, sans-serif; letter-spacing: .18em; }
 .gs-logo>span small { font-family: var(--ui-font); letter-spacing: normal; }
 .gs-logo-img { object-fit: contain; }
+.vn-workspace-profile { display: grid; gap: 4px; }
+.vn-workspace-profile .gs-input { min-inline-size: 0; }
+.vn-automatic-profile { display: block; color: var(--ui-text-secondary); overflow-wrap: anywhere; }

@@ -23,6 +23,7 @@
         <button class="gs-nav-item" data-tab="builder"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h9"/></svg>Theme Builder</button>
         <button class="gs-nav-item" data-tab="typography"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 19 6-14 6 14M5 14h8M17 10h4M19 10v9"/></svg>Typography</button>
         <button class="gs-nav-item" data-tab="components"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Components</button>
+        <button class="gs-nav-item" data-tab="workspace"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M10 9v11"/></svg>Workspace</button>
         <button class="gs-nav-item" data-tab="customcss"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></svg>Custom CSS</button>
         <button class="gs-nav-item" data-tab="importexport"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v15m-4-4 4 4 4-4M17 21V6m-4 4 4-4 4 4"/></svg>Import / Export</button>
         <button class="gs-nav-item" data-tab="settings"><svg class="gs-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 4 4 1v8l-4 1-1 4H9l-1-4-4-1V8l4-1z"/><circle cx="12" cy="12" r="3"/></svg>Settings</button>
@@ -107,6 +108,15 @@
 
         <h2 class="gs-group-title">Status Colors</h2>
         <div class="gs-color-grid" id="colorGridStatus"></div>
+
+        <h2 class="gs-group-title">Syntax colors</h2>
+        <p class="gs-sub">Leave a color blank to use GitHub’s default.</p>
+        <div class="gs-color-grid" id="colorGridSyntax"></div>
+        <div class="studio-preview-tabs" role="group" aria-label="Syntax preview">
+          <button type="button" data-builder-surface="code" aria-pressed="true">Code</button>
+          <button type="button" data-builder-surface="review" aria-pressed="false">Code Review</button>
+        </div>
+        <div id="builderSyntaxPreview" class="studio-sample"></div>
 
         <h2 class="gs-group-title">Advanced</h2>
         <div class="gs-form-grid">
@@ -205,7 +215,7 @@
           </div>
           <div class="gs-card gs-io-card">
             <h3>Import Theme</h3>
-            <p>Choose an exported theme. Imported colors are checked before saving.</p>
+            <p>Choose a theme JSON to preview its colors before saving or applying it.</p>
             <input type="file" id="importThemeFile" aria-label="Import theme JSON" accept="application/json" />
           </div>
           <div class="gs-card gs-io-card">
@@ -218,6 +228,66 @@
             <p>Replace your current settings with a previous backup.</p>
             <input type="file" id="restoreSettingsFile" aria-label="Restore settings JSON" accept="application/json" />
           </div>
+        </div>
+        <dialog class="studio-dialog" id="importDialog" aria-labelledby="importDialogTitle">
+          <div class="studio-dialog-heading"><div><h2 id="importDialogTitle">Preview imported theme</h2><p id="importThemeName" data-i18n-skip dir="auto"></p></div><button type="button" class="gs-btn gs-btn-ghost" id="btnCancelImport">Cancel</button></div>
+          <div class="studio-comparison">
+            <section><h3>Code</h3><div id="importCodePreview" class="studio-sample"></div></section>
+            <section><h3>Code Review</h3><div id="importDiffPreview" class="studio-sample"></div></section>
+          </div>
+          <p id="importError" class="gs-sub" role="alert"></p>
+          <div class="studio-dialog-footer">
+            <button type="button" class="gs-btn gs-btn-ghost" id="btnSaveImport">Save to library</button>
+            <button type="button" class="gs-btn" id="btnApplyImport">Apply globally</button>
+          </div>
+        </dialog>
+      </section>
+
+      <section class="gs-tab" id="tab-workspace">
+        <h1 tabindex="-1">Workspace</h1>
+        <div class="workspace-settings">
+          <section class="gs-card">
+            <h2>Appearance profiles</h2>
+            <p class="gs-sub">Save a theme with your current typography, layout, component and reading settings. Choose a profile for the current tab from the popup.</p>
+            <form id="profileForm" class="workspace-form">
+              <label>Saved profile <select id="profileEdit" class="gs-input"></select></label>
+              <label>Profile name <input id="profileName" class="gs-input" maxlength="80" required /></label>
+              <label>Palette <select id="profilePalette" class="gs-input"></select></label>
+              <label class="workspace-checkbox"><input type="checkbox" id="profileReadmeMode" /> Open README in reading mode</label>
+              <div class="workspace-actions"><button class="gs-btn" id="btnSaveProfile">Save profile</button><button type="button" class="gs-btn gs-btn-ghost" id="btnDeleteProfile" hidden>Delete profile</button></div>
+            </form>
+            <h3>Automatic profiles</h3>
+            <div class="workspace-form">
+              <label>README pages <select id="pageProfileReadme" class="gs-input"></select></label>
+              <label>Pull request reviews <select id="pageProfileReview" class="gs-input"></select></label>
+            </div>
+          </section>
+          <section class="gs-card">
+            <h2>Repository themes</h2>
+            <form id="repositoryForm" class="workspace-form">
+              <label>Repository name <input id="repositoryNameInput" class="gs-input" dir="ltr" placeholder="owner/repository" required maxlength="140" /></label>
+              <label>Palette <select id="repositoryPalette" class="gs-input"></select></label>
+              <div class="workspace-actions"><button class="gs-btn">Save repository theme</button></div>
+            </form>
+            <div id="repositoryThemesList" class="workspace-repositories"></div>
+            <form id="repositoryCopyForm" class="workspace-form" hidden>
+              <h3>Copy a repository theme</h3>
+              <label>Source repository <select id="repositoryCopySource" class="gs-input" dir="ltr"></select></label>
+              <label>Destination repositories <textarea id="repositoryCopyTargets" class="gs-input" dir="ltr" rows="3" required maxlength="15000"></textarea></label>
+              <p class="gs-sub" id="repositoryCopyHint">Separate names with commas or new lines. Copying replaces any existing themes for those repositories.</p>
+              <div class="workspace-actions"><button class="gs-btn gs-btn-ghost">Copy theme</button></div>
+            </form>
+          </section>
+          <section class="gs-card">
+            <h2>README reading mode</h2>
+            <p class="gs-sub">Turn on reading mode from the popup on a repository overview or a README file.</p>
+            <form id="readmeForm" class="workspace-form">
+              <label>Text width (characters) <input id="readmeWidth" class="gs-input" type="number" min="50" max="110" required /></label>
+              <label>Reading line height <input id="readmeLineHeight" class="gs-input" type="number" min="1.1" max="2" step="0.05" required /></label>
+              <label class="workspace-checkbox"><input id="readmeHideSidebar" type="checkbox" /> Collapse sidebars</label>
+              <div class="workspace-actions"><button class="gs-btn">Save reading preferences</button></div>
+            </form>
+          </section>
         </div>
       </section>
 
@@ -271,6 +341,7 @@
   <script src="../components/colorpicker.js"></script>
   <script src="studio.js"></script>
   <script src="theme-card.js"></script>
+  <script src="workspace.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

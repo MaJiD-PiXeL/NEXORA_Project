@@ -6,6 +6,44 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "../extension");
 const source = file => fs.readFileSync(path.join(root, file), "utf8");
 
+test("profile snapshots retain reading preferences and delete their automatic rules", async () => {
+  const { Storage, Validator } = harness().page().NEXORA;
+  await Storage.set({ typography: { fontSize: 18 }, layout: { borderRadius: 4 }, readme: { width: 65, hideSidebar: true } });
+  const changed = await Storage.saveProfile("  Reading  ", { name: "Paper", colors: { background: "#ffffff" } }, null, true);
+  const profile = changed.appearanceProfiles[0];
+  assert.equal(profile.name, "Reading");
+  assert.equal(profile.typography.fontSize, 18);
+  assert.equal(profile.layout.borderRadius, 4);
+  assert.equal(profile.readme.width, 65);
+  assert.equal(profile.readme.hideSidebar, true);
+  assert.equal(profile.readmeMode, true);
+  await Storage.setPageProfile("readme", profile.id);
+  await assert.rejects(Storage.setPageProfile("review", "missing"), /Unknown page type or appearance profile/);
+  await assert.rejects(Storage.set({ readme: { width: 120 } }), /Invalid setting: readme.width/);
+  const snapshot = await Storage.set({ readme: { width: 90 } });
+  assert.equal(snapshot.appearanceProfiles[0].readme.width, 65);
+  assert.equal(Validator.settings(JSON.parse(JSON.stringify(snapshot))).pageProfiles.readme, profile.id);
+  const removed = await Storage.deleteProfile(profile.id);
+  assert.equal(Object.keys(removed.pageProfiles).length, 0);
+});
+
+test("repository copies are atomic and theme imports preserve the active palette and draft", async () => {
+  const { Storage, Validator } = harness().page().NEXORA;
+  const sourceTheme = { name: "Ink", colors: { background: "#181818", syntaxKeyword: "#f6f", syntaxComment: "rgb(100, 120, 122)" } };
+  await Storage.setRepositoryTheme("Owner/Source", sourceTheme);
+  await assert.rejects(Storage.copyRepositoryTheme("owner/source", ["owner/valid", "bad"]), /Invalid repository name/);
+  assert.equal((await Storage.get()).repositoryThemes["owner/valid"], undefined);
+  const copied = await Storage.copyRepositoryTheme("owner/source", ["owner/valid", "owner/other"]);
+  assert.equal(copied.repositoryThemes["owner/other"].colors.syntaxKeyword, "#f6f");
+  assert.equal(copied.repositoryThemes["owner/valid"].colors.syntaxComment, "rgb(100, 120, 122)");
+  await Storage.set({ builderDraft: { name: "Draft", colors: { background: "#333333" } } });
+  const imported = await Storage.importPersonal(sourceTheme);
+  assert.equal(imported.builderDraft.name, "Draft");
+  assert.equal(imported.customThemeApplied, false);
+  assert.equal(imported.personalThemes[0].colors.syntaxKeyword, "#f6f");
+  assert.throws(() => Validator.theme({ colors: { syntaxKeyword: "url(example.com)" } }), /Invalid color/);
+});
+
 function harness(initial = {}) {
   let data = structuredClone(initial), failWrite = false;
   const changes = [], messages = [], commands = [], installs = [];

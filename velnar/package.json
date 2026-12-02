@@ -1,6 +1,6 @@
 {
   "name": "nexora",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "description": "NEXORA \u2014 Make GitHub yours.",
   "scripts": {
@@ -8,6 +8,7 @@
     "test:branding": "node tests/branding-smoke.cjs",
     "test:personalization": "node tests/personalization-smoke.cjs",
     "test:repositories": "node tests/repository-layout.cjs",
+    "test:workspace": "node tests/workspace-smoke.cjs",
     "icons": "node scripts/generate_icons.cjs",
     "build": "python scripts/build_zip.py"
   },

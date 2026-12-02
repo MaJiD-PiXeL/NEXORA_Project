@@ -20,6 +20,7 @@
   function renderWorkspace() {
     const repository = workspace?.repository;
     const rule = repository && settings.repositoryThemes[repository];
+    const profile = settings.appearanceProfiles.find(item => item.id === workspace?.profileId);
     const live = candidate && workspace?.previewId === candidate.id ? candidate : null;
     const ready = !!live && !savingPreview && settings.enabled;
     $("workspaceControls").hidden = !workspace;
@@ -33,19 +34,28 @@
     $("btnReviewFocus").hidden = !workspace?.review;
     $("btnReviewFocus").disabled = !settings.enabled;
     $("btnReviewFocus").setAttribute("aria-pressed", String(!!workspace?.focus));
+    $("btnReadmeReading").hidden = !workspace?.readme;
+    $("btnReadmeReading").disabled = !settings.enabled;
+    $("btnReadmeReading").setAttribute("aria-pressed", String(!!workspace?.reading));
+    $("profileControl").hidden = !workspace || !settings.appearanceProfiles.length;
+    $("tabProfile").disabled = !settings.enabled;
+    UI.options($("tabProfile"), [["", "Use automatic profile"], ["none", "No profile", true], ...settings.appearanceProfiles.map(item => [item.id, item.name])], workspace?.manualProfile || "");
+    $("activeAutomaticProfile").hidden = !profile || !!workspace?.manualProfile;
+    $("activeAutomaticProfile").textContent = profile?.name || "";
     $("previewActions").hidden = !previewMode;
     $("previewHint").textContent = live ? "Previewing on GitHub. Press Esc to cancel." : "Choose a theme to preview it on this tab.";
     $("btnKeepPreview").disabled = !ready;
     $("btnKeepRepository").hidden = !repository;
     $("btnKeepRepository").disabled = !ready;
-    return live || rule;
+    return live || profile?.theme || rule;
   }
 
   async function applyGlobal(theme, fromPreview = false) {
     settings = fromPreview && theme.id.startsWith("personal-")
       ? await NEXORA.Storage.set({ customTheme: theme, customThemeApplied: true, autoDarkMode: false })
       : await NEXORA.Storage.selectTheme(theme.id);
-    UI.status(settings.repositoryThemes[workspace?.repository] ? "Global theme saved. This repo uses its own theme." : `${theme.name} applied.`);
+    UI.status(workspace?.profileId ? "Global theme saved. This tab uses an appearance profile."
+      : settings.repositoryThemes[workspace?.repository] ? "Global theme saved. This repo uses its own theme." : `${theme.name} applied.`);
   }
 
   async function keepPreview(forRepository) {
@@ -74,6 +84,8 @@
   UI.on($("btnKeepPreview"), "click", () => keepPreview(false));
   UI.on($("btnKeepRepository"), "click", () => keepPreview(true));
   UI.on($("btnReviewFocus"), "click", () => connection?.postMessage({ type: "focus" }));
+  UI.on($("btnReadmeReading"), "click", () => connection?.postMessage({ type: "readme" }));
+  UI.on($("tabProfile"), "change", () => connection?.postMessage({ type: "profile", id: $("tabProfile").value }));
   UI.on($("btnClearRepository"), "click", async () => {
     if (!workspace?.repository) return;
     settings = await NEXORA.Storage.setRepositoryTheme(workspace.repository, null);
@@ -118,7 +130,7 @@
     $("themeCount").textContent = `${themes.length} themes`;
     $("themeEmpty").hidden = themes.length > 0;
     themes.forEach(theme => {
-      const active = workspaceTheme ? theme.name === workspaceTheme.name && Object.keys(NEXORA.CSS_VAR_MAP).every(key => theme.colors[key] === workspaceTheme.colors[key]) : NEXORA.Catalog.isActive(theme, settings);
+      const active = workspaceTheme ? theme.name === workspaceTheme.name && [...Object.keys(NEXORA.CSS_VAR_MAP), ...Object.keys(NEXORA.SYNTAX_COLORS)].every(key => theme.colors[key] === workspaceTheme.colors[key]) : NEXORA.Catalog.isActive(theme, settings);
       const item = document.createElement("div"); item.className = "gs-theme-swatch"; item.classList.toggle("is-active", active);
       const choose = document.createElement("button"); choose.type = "button"; choose.className = "gs-theme-select";
       choose.dataset.themeId = theme.id;

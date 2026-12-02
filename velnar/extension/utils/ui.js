@@ -29,5 +29,17 @@ NEXORA.UI = {
   },
   setValue(element, value) {
     if (document.activeElement !== element) element.value = value;
+  },
+  options(element, choices, value = element.value) {
+    const signature = JSON.stringify(choices);
+    if (element.dataset.options !== signature) {
+      element.dataset.options = signature;
+      element.replaceChildren(...choices.map(([id, label, translate = !id]) => {
+        const option = new Option(label, id);
+        if (!translate) option.dataset.i18nSkip = "";
+        return option;
+      }));
+    }
+    element.value = choices.some(([id]) => id === value) ? value : (choices[0]?.[0] ?? "");
   }
 };

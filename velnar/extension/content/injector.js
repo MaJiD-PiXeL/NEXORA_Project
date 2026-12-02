@@ -14,12 +14,12 @@ NEXORA.Injector = {
   },
 
   // css variable haye theme ro ru :root minevisim
-  applyThemeVars(colors, layout) {
+  applyThemeVars(colors, layout, syntax = [true, true]) {
     const tag = this._getOrCreateTag(NEXORA.STYLE_TAG_ID);
     let css = ":root {\n";
-    for (const key in NEXORA.CSS_VAR_MAP) {
+    for (const [key, variable] of Object.entries({ ...NEXORA.CSS_VAR_MAP, ...NEXORA.SYNTAX_COLORS })) {
       const value = colors[key];
-      if (value) css += `  ${NEXORA.CSS_VAR_MAP[key]}: ${value};\n`;
+      if (value) css += `  ${variable}: ${value};\n`;
     }
     // Contribution shades use RGB channels from the static accent colors.
     if (colors.accent && typeof gsHexToRgb === "function") {
@@ -38,7 +38,26 @@ NEXORA.Injector = {
     css += "}\n\n";
     css += this._primerCss();
     css += this._baseCss();
+    css += this._syntaxCss(colors, ...syntax);
     if (tag.textContent !== css) tag.textContent = css;
+  },
+
+  _syntaxCss(colors, code, diffs) {
+    const scopes = [];
+    const diffScope = ":is(#files, .diff-table, .diff-view, .diff-text-cell, [data-testid='virtualized-diffs-list'])";
+    if (code) scopes.push("pre", ".highlight", ".blob-wrapper", ".react-code-view", ".react-code-lines", ".react-code-text", "[data-testid='code-viewer']");
+    if (diffs) scopes.push(diffScope);
+    if (!scopes.length) return "";
+    const groups = {
+      syntaxKeyword: [".pl-k"],
+      syntaxString: [".pl-s", ".pl-pds", ".pl-sr"],
+      syntaxComment: [".pl-c"],
+      syntaxLineNumber: [".blob-num", ".react-line-number", "[data-testid='line-number']", ".diff-line-number"]
+    };
+    const scope = `:is(${scopes.join(", ")})`;
+    return Object.entries(groups).filter(([key]) => colors[key]).map(([key, selectors]) =>
+      `${scope} :is(${selectors.join(", ")})${diffs ? "" : `:not(${diffScope} *)`} { color: var(${NEXORA.SYNTAX_COLORS[key]}) !important; }\n`
+    ).join("");
   },
 
   // Primer React uses semantic tokens even when its generated class names change.
@@ -520,6 +539,30 @@ ${tree} { display: none !important; }
 }`;
   },
 
+  applyReadme({ width, lineHeight, hideSidebar }) {
+    const tag = this._getOrCreateTag(NEXORA.README_STYLE_TAG_ID);
+    const customCss = document.getElementById(NEXORA.CUSTOM_CSS_TAG_ID);
+    if (customCss?.previousElementSibling !== tag) customCss?.before(tag);
+    const readme = ":is(#readme, [data-testid='readme'], [data-testid='readme-container'])";
+    const markdown = `:is(${readme} .markdown-body, ${readme}.markdown-body, main .markdown-body)`;
+    tag.textContent = `
+${markdown} {
+  max-inline-size: ${width}ch !important;
+  margin-inline: auto !important;
+  line-height: ${lineHeight} !important;
+}
+${hideSidebar ? `
+:is(.Layout, [class*="PageLayout-PageLayout"]):has(${readme}),
+[data-testid="repos-split-pane-content"]:has(.markdown-body) {
+  --Layout-sidebar-width: 0px !important;
+  --Layout-gutter: 0px !important;
+}
+:is(.Layout, [class*="PageLayout-PageLayout"]):has(${readme}) > :is(.Layout-sidebar, [class*="PageLayout-Pane"]),
+:is(main, #repo-content-pjax-container):has(.markdown-body) :is([data-testid="repos-file-tree"], [data-testid="repos-split-pane-sidebar"]) {
+  display: none !important;
+}` : ""}`;
+  },
+
   applyCustomCss(cssText, enabled) {
     const tag = this._getOrCreateTag(NEXORA.CUSTOM_CSS_TAG_ID);
     if (!enabled || !cssText) {
@@ -535,7 +578,7 @@ ${tree} { display: none !important; }
   },
 
   removeAll() {
-    [NEXORA.STYLE_TAG_ID, NEXORA.CUSTOM_CSS_TAG_ID, NEXORA.TYPOGRAPHY_TAG_ID, NEXORA.COMPONENTS_TAG_ID, NEXORA.REVIEW_FOCUS_TAG_ID, NEXORA.ANIMATIONS_TAG_ID, NEXORA.WEB_SWINGER_STYLE_ID].forEach((id) => {
+    [NEXORA.STYLE_TAG_ID, NEXORA.CUSTOM_CSS_TAG_ID, NEXORA.TYPOGRAPHY_TAG_ID, NEXORA.COMPONENTS_TAG_ID, NEXORA.REVIEW_FOCUS_TAG_ID, NEXORA.README_STYLE_TAG_ID, NEXORA.ANIMATIONS_TAG_ID, NEXORA.WEB_SWINGER_STYLE_ID].forEach((id) => {
       const tag = document.getElementById(id);
       if (tag) tag.remove();
     });

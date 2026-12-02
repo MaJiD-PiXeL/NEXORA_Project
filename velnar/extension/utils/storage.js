@@ -19,7 +19,7 @@ NEXORA.Storage = {
   },
   _merge(current, partial) {
     const next = { ...current, ...partial };
-    for (const key of ["layout", "typography", "componentOverrides"]) {
+    for (const key of NEXORA.PROFILE_FIELDS) {
       if (NEXORA.Validator.isRecord(partial[key])) next[key] = { ...current[key], ...partial[key] };
     }
     return next;
@@ -44,17 +44,43 @@ NEXORA.Storage = {
           if (!theme) throw new Error("Unknown theme.");
           next = personal ? { ...current, customTheme: NEXORA.Validator.theme(personal), customThemeApplied: true, autoDarkMode: false }
             : { ...current, activeThemeId: theme.id, customThemeApplied: false, autoDarkMode: false };
-        } else if (action === "repositoryTheme") {
-          const key = NEXORA.Validator.repositoryKey(payload?.repository);
-          if (!key) throw new Error("Invalid repository name.");
+        } else if (action === "repositoryTheme" || action === "copyRepositoryTheme") {
+          const copying = action === "copyRepositoryTheme";
+          const targets = copying ? payload?.targets : [payload?.repository];
+          if (!Array.isArray(targets) || !targets.length || targets.length > NEXORA.REPOSITORY_THEME_LIMIT) throw new Error("Enter between 1 and 100 repository names.");
+          const keys = targets.map(key => NEXORA.Validator.repositoryKey(key));
+          if (keys.includes(null)) throw new Error("Invalid repository name.");
+          const source = NEXORA.Validator.repositoryKey(payload?.source);
+          const theme = copying ? current.repositoryThemes[source] : payload.theme;
+          if (copying && !theme) throw new Error("Repository theme no longer exists.");
           const repositoryThemes = { ...current.repositoryThemes };
-          if (payload.theme === null) delete repositoryThemes[key];
+          if (theme === null) delete repositoryThemes[keys[0]];
           else {
-            if (!Object.hasOwn(repositoryThemes, key) && Object.keys(repositoryThemes).length >= NEXORA.REPOSITORY_THEME_LIMIT) throw new Error("Save up to 100 repository themes.");
-            repositoryThemes[key] = NEXORA.Validator.theme(payload.theme);
+            const palette = NEXORA.Validator.theme(theme);
+            for (const key of keys) repositoryThemes[key] = palette;
+            if (Object.keys(repositoryThemes).length > NEXORA.REPOSITORY_THEME_LIMIT) throw new Error("Save up to 100 repository themes.");
           }
           next = { ...current, repositoryThemes };
-        } else if (action === "savePersonal") {
+        } else if (action === "saveProfile") {
+          const appearanceProfiles = [...current.appearanceProfiles];
+          const index = appearanceProfiles.findIndex(profile => profile.id === payload?.id);
+          if (payload?.id && index < 0) throw new Error("Unknown appearance profile.");
+          if (index < 0 && appearanceProfiles.length >= NEXORA.PROFILE_LIMIT) throw new Error("Save up to 20 appearance profiles.");
+          const id = payload?.id || `profile-${crypto.randomUUID()}`;
+          const profile = { id, ...NEXORA.Validator.profile({ ...current, name: payload?.name, theme: payload?.theme, readmeMode: payload?.readmeMode }) };
+          appearanceProfiles.splice(index < 0 ? appearanceProfiles.length : index, index < 0 ? 0 : 1, profile);
+          next = { ...current, appearanceProfiles };
+        } else if (action === "deleteProfile") {
+          if (!current.appearanceProfiles.some(profile => profile.id === payload)) throw new Error("Unknown appearance profile.");
+          next = { ...current, appearanceProfiles: current.appearanceProfiles.filter(profile => profile.id !== payload),
+            pageProfiles: Object.fromEntries(Object.entries(current.pageProfiles).filter(([, id]) => id !== payload)) };
+        } else if (action === "pageProfile") {
+          const { page, id } = payload || {};
+          if (!Object.hasOwn(NEXORA.PROFILE_PAGES, page) || (id && !current.appearanceProfiles.some(profile => profile.id === id))) throw new Error("Unknown page type or appearance profile.");
+          const pageProfiles = { ...current.pageProfiles };
+          if (id) pageProfiles[page] = id; else delete pageProfiles[page];
+          next = { ...current, pageProfiles };
+        } else if (action === "savePersonal" || action === "importPersonal") {
           if (!NEXORA.Validator.isRecord(payload)) throw new Error("Invalid personal theme.");
           const theme = NEXORA.Validator.theme(payload.theme);
           const index = current.personalThemes.findIndex(theme => theme.id === payload.id);
@@ -63,7 +89,8 @@ NEXORA.Storage = {
           const id = payload.id || `personal-${crypto.randomUUID()}`;
           const personalThemes = [...current.personalThemes];
           if (index < 0) personalThemes.push({ id, ...theme }); else personalThemes[index] = { id, ...theme };
-          next = { ...current, personalThemes, builderDraft: { ...theme, editingId: id } };
+          next = { ...current, personalThemes };
+          if (action === "savePersonal") next.builderDraft = { ...theme, editingId: id };
         } else if (action === "deletePersonal") {
           if (!current.personalThemes.some(theme => theme.id === payload)) throw new Error("Unknown personal theme.");
           next = { ...current, personalThemes: current.personalThemes.filter(theme => theme.id !== payload), favoriteThemeIds: current.favoriteThemeIds.filter(id => id !== payload),
@@ -116,6 +143,10 @@ NEXORA.Storage = {
   set(partial) { return this._request("patch", partial); },
   selectTheme(id) { return this._request("select", id); },
   setRepositoryTheme(repository, theme) { return this._request("repositoryTheme", { repository, theme }); },
+  copyRepositoryTheme(source, targets) { return this._request("copyRepositoryTheme", { source, targets }); },
+  saveProfile(name, theme, id = null, readmeMode = false) { return this._request("saveProfile", { name, theme, id, readmeMode }); },
+  deleteProfile(id) { return this._request("deleteProfile", id); },
+  setPageProfile(page, id) { return this._request("pageProfile", { page, id }); },
   restore(settings) { return this._request("restore", settings); },
   reset() { return this._request("reset"); },
   toggle(key) { return this._request("toggle", key); },
@@ -123,6 +154,7 @@ NEXORA.Storage = {
   toggleFavorite(id) { return this._request("favorite", id); },
   randomTheme() { return this._request("random"); },
   savePersonal(theme, id = null) { return this._request("savePersonal", { theme, id }); },
+  importPersonal(theme) { return this._request("importPersonal", { theme }); },
   deletePersonal(id) { return this._request("deletePersonal", id); },
   restoreHistory(index, at) { return this._request("history", { index, at }); },
   onChange(callback) {

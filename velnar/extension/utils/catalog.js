@@ -36,6 +36,9 @@ NEXORA.Catalog = {
   },
   paint(element, colors) {
     for (const [key, value] of Object.entries(colors)) element.style.setProperty(`--preview-${key}`, value);
+    for (const key of Object.keys(NEXORA.SYNTAX_COLORS)) {
+      if (!colors[key]) element.style.removeProperty(`--preview-${key}`);
+    }
   },
   contrast(foreground, background) {
     // Translucent colors depend on the surface beneath them; don't report a misleading ratio.

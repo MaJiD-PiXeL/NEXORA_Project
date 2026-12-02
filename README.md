@@ -110,6 +110,8 @@ Preview **Code Review** to compare pull request diffs and comments before applyi
 
 Choose **English** or **فارسی** in **Settings → Interface language**. Persian uses RTL for the extension interface while source code stays LTR. Complete backups include personal palettes, draft, history and language; JSON imports are limited to 2 MB.
 
+In 2.6.0, **Workspace** adds appearance profiles, repository theme management and README reading preferences. Theme Builder adds four optional syntax colors, and theme imports preview code and diffs before saving or applying. See the [extension guide](velnar/README.md#personalization).
+
 ---
 
 ### 🧩 Component Control
@@ -568,6 +570,8 @@ NEXORA امکان شخصی‌سازی **۳۰ رنگ مختلف** را در اخ�
 نمای «بازبینی کد» امکان مقایسه Diff و کامنت‌ها را قبل از اعمال تم فراهم می‌کند. **۲۰ تغییر آخر ظاهر** روی مرورگر باقی می‌مانند و از تنظیمات قابل بازیابی‌اند. بازیابی یک مورد، همان مورد و موارد جدیدتر تاریخچه را حذف می‌کند؛ کتابخانه، پیش‌نویس، علاقه‌مندی‌ها و زبان حفظ می‌شوند. بازنشانی کامل تنظیمات، تاریخچه را هم پاک می‌کند.
 
 از **تنظیمات ← زبان رابط** فارسی یا انگلیسی را انتخاب کنید. رابط فارسی راست‌به‌چپ است و کدها چپ‌به‌راست می‌مانند. پشتیبان کامل شامل تم‌های شخصی، پیش‌نویس، تاریخچه و زبان است. سقف حجم فایل ورودی JSON دو مگابایت است.
+
+نسخهٔ ۲٫۶٫۰ پروفایل‌های ظاهر، مدیریت تم مخزن‌ها و تنظیمات حالت مطالعهٔ README را به «محیط کار» اضافه می‌کند. در ساخت تم می‌توانید چهار رنگ اختیاری کد را تنظیم کنید و هنگام ورود فایل JSON، نتیجه را پیش از ذخیره یا اعمال در نمونهٔ کد و Diff ببینید. [راهنمای افزونه](velnar/README.md#personalization)
 
 ---
 
